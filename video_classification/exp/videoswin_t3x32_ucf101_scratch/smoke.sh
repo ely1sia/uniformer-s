@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ -f /root/miniconda3/etc/profile.d/conda.sh ]; then
+  source /root/miniconda3/etc/profile.d/conda.sh
+  conda activate vis
+fi
+
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
+
+export CUDA_VISIBLE_DEVICES=0
+
+python exp/videoswin_t3x32_ucf101_scratch/smoke.py
