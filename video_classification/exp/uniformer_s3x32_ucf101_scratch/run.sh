@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ -f /root/miniconda3/etc/profile.d/conda.sh ]; then
+  source /root/miniconda3/etc/profile.d/conda.sh
+  conda activate vis
+fi
+
+cd /root/data/ucf101/UniFormer/video_classification
+
+export CUDA_VISIBLE_DEVICES=0
+
+python tools/run_net.py \
+  --cfg exp/uniformer_s3x32_ucf101_scratch/config.yaml \
+  NUM_GPUS 1 \
+  OUTPUT_DIR ./outputs/ucf101_uniformer_s_3f_scratch \
+  "$@"
