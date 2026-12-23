@@ -16,3 +16,4 @@ from .video_swin import VideoSwinTiny  # noqa
 from .uniformer_light import Uniformer_light  # noqa
 from .uniformer_light_fp32 import Uniformer_light_fp32  # noqa
 from .uniformer_light_ls_fp32 import Uniformer_light_ls_fp32  # noqa
+from .uniformer_agent_stage3 import UniformerAgentStage3  # noqa
