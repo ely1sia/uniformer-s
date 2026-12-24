@@ -1,0 +1,95 @@
+# UniFormer-S D + PlainFFN-960 (Stage 3 only): Stage 3 Q/K=16, Stage 4 Q/K=32, V=64 per head, UCF101 Split1, 3 frames, 224x224, from scratch, single GPU
+TRAIN:
+  ENABLE: True
+  DATASET: kinetics
+  BATCH_SIZE: 32
+  EVAL_PERIOD: 5
+  CHECKPOINT_PERIOD: 5
+  AUTO_RESUME: False
+
+DATA:
+  USE_OFFSET_SAMPLING: True
+  DECODING_BACKEND: decord
+  NUM_FRAMES: 3
+  SAMPLING_RATE: 32
+  # NUM_SPATIAL_CROPS=1 时 test 分支取 min_scale=max_scale=TRAIN_JITTER_SCALES[0]
+  # 且 spatial_sampling 断言 min_scale==max_scale==crop_size，因此首项必须等于 TEST_CROP_SIZE
+  TRAIN_JITTER_SCALES: [224, 320]
+  TRAIN_CROP_SIZE: 224
+  TEST_CROP_SIZE: 224
+  INPUT_CHANNEL_NUM: [3]
+  TRAIN_JITTER_SCALES_RELATIVE: [0.08, 1.0]
+  TRAIN_JITTER_ASPECT_RELATIVE: [0.75, 1.3333]
+  PATH_TO_DATA_DIR: /root/data/ucf101/UniFormer/video_classification/data_list/ucf101/split1
+  PATH_PREFIX: /root/data/ucf101/datasets/UCF101/UCF-101
+  PATH_LABEL_SEPARATOR: " "
+
+UNIFORMER:
+  EMBED_DIM: [64, 128, 320, 512]
+  DEPTH: [3, 4, 8, 3]
+  HEAD_DIM: 64
+  MLP_RATIO: 4
+  DROPOUT_RATE: 0
+  ATTENTION_DROPOUT_RATE: 0
+  DROP_DEPTH_RATE: 0.1
+  SPLIT: False
+  PRETRAIN_NAME: ""
+
+AUG:
+  NUM_SAMPLE: 1
+  ENABLE: True
+  COLOR_JITTER: 0.4
+  AA_TYPE: rand-m5-n2-mstd0.25
+  INTERPOLATION: bicubic
+  RE_PROB: 0.25
+  RE_MODE: pixel
+  RE_COUNT: 1
+  RE_SPLIT: False
+
+MIXUP:
+  ENABLE: False
+
+BN:
+  USE_PRECISE_STATS: False
+  NUM_BATCHES_PRECISE: 200
+
+SOLVER:
+  ZERO_WD_1D_PARAM: True
+  BASE_LR_SCALE_NUM_SHARDS: False
+  BASE_LR: 0.0003
+  COSINE_AFTER_WARMUP: True
+  COSINE_END_LR: 1.0e-6
+  WARMUP_START_LR: 1.0e-6
+  WARMUP_EPOCHS: 10.0
+  LR_POLICY: cosine
+  MAX_EPOCH: 150
+  WEIGHT_DECAY: 0.05
+  OPTIMIZING_METHOD: adamw
+
+MODEL:
+  NUM_CLASSES: 101
+  ARCH: uniformer
+  MODEL_NAME: UniformerDPlain960
+  LOSS_FUNC: cross_entropy
+  USE_CHECKPOINT: False
+  CHECKPOINT_NUM: [0, 0, 0, 0]
+
+TEST:
+  ENABLE: True
+  DATASET: kinetics
+  BATCH_SIZE: 8
+  NUM_ENSEMBLE_VIEWS: 1
+  NUM_SPATIAL_CROPS: 1
+  TEST_BEST: False
+
+DATA_LOADER:
+  NUM_WORKERS: 16
+  PIN_MEMORY: True
+
+TENSORBOARD:
+  ENABLE: True
+
+NUM_GPUS: 1
+NUM_SHARDS: 1
+RNG_SEED: 6666
+OUTPUT_DIR: ./outputs/ucf101_uniformer_s_asym_d_plain960_3f_scratch
