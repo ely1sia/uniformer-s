@@ -18,3 +18,4 @@ from .uniformer_light_fp32 import Uniformer_light_fp32  # noqa
 from .uniformer_light_ls_fp32 import Uniformer_light_ls_fp32  # noqa
 from .uniformer_agent_stage3 import UniformerAgentStage3  # noqa
 from .uniformer_asym_stage3 import UniformerAsymStage3  # noqa
+from .uniformer_cgtd import UniformerDCGTDA, UniformerDCGTDC  # noqa
