@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+experiments/*
+!experiments/.gitkeep
+*.pth
+*.pt
+*.log
+tensorboard/
+runs-*/

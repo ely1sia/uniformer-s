@@ -1,0 +1,73 @@
+# Lightweight_AD (BDD-OIA 4-label action classification)
+
+统一的多标签分类训练/评测框架，用于第四章“视觉神经网络轻量化”实验。所有模型均从随机初始化开始训练（不加载预训练权重），输入图像统一 resize 为 **256×144（宽×高，即 H=144, W=256）**，全量数据集汇总计算指标。
+
+## 目录
+
+```
+Lightweight_AD/
+├── datasets/bdd_oia.py        # BDD-OIA lastframe 多标签 Dataset（过滤 confuse 样本，水平翻转交换 left/right）
+├── models/
+│   ├── build_model.py         # 10 个模型的统一工厂，随机初始化
+│   ├── backbone_uniformer.py  # 官方 2D UniFormer（已适配非方形 144x256 输入）
+│   └── backbone_uniformer_light.py  # 官方 2D UniFormer-Light（XXS）
+├── utils/
+│   ├── engine.py              # 训练/验证循环（bf16/fp16 AMP）
+│   ├── metrics.py             # 全局多标签指标（per-class / macro / overall / micro F1 + P/R）
+│   ├── logger.py              # train.log + metrics.csv
+│   └── seed.py
+├── configs/default.yaml       # 默认超参数
+├── train.py                   # 训练入口（支持断点续训、TensorBoard、best/last）
+├── evaluate.py                # 在 val/test 上全局汇总评估
+└── analyze_dataset.py         # 数据集统计/可视化
+```
+
+## 支持模型
+
+`deit_192 / deit_256 / deit_320 / deit_384 / mobilenetv3_large_100 / densenet121 / resnet18 / resnet34 / uniformer_xxs / uniformer_small`
+
+所有模型输出 `[B, 4]` logits，损失为 `BCEWithLogitsLoss`，评估时 `sigmoid(logits) >= 0.5`。
+
+## 数据约定
+
+- `data_root=/root/data/ucf101/lastframe`
+- 默认过滤 `category[4]=1` 的 confuse 样本（与官方 BDD-OIA / STEEX 一致）：可用 train=16028 / val=2259 / test=4548
+- 图像实际尺寸 1280×720 → resize 到 **(H=144, W=256)**（对应宽×高 256×144）
+- 训练增强：轻度 ColorJitter，`p=0.5` 水平翻转并**同步交换 left/right 标签**；无垂直翻转/随机裁剪/Mixup/CutMix
+- 验证/测试：仅 resize + ToTensor + Normalize
+
+## 指标定义（整个数据集汇总后计算，非 batch 平均）
+
+- 每类 `*_f1` / `*_precision` / `*_recall`（forward/stop/left/right）
+- `macro_f1 = mean(4 类 F1)`，`macro_precision` / `macro_recall`
+- `micro_f1 = sklearn f1_score(..., average='micro')`
+- `overall_f1 = sklearn f1_score(..., average='samples')`（与 BDD-OIA 官方 `test.py` 的 Overall 定义一致）
+
+## 使用
+
+```bash
+cd /root/data/ucf101/Lightweight_AD
+conda activate vis
+
+# 数据集统计
+python analyze_dataset.py --out experiments/dataset_stats.json --visualize 8
+
+# 训练 ResNet-18（默认读取 configs/default.yaml）
+python train.py --model resnet18
+
+# 快速冒烟（CPU 也支持）
+python train.py --model resnet18 --epochs 2 --batch-size 4 --num-workers 0 --no-amp \
+  --max-train-batches 4 --max-val-batches 2 --output-dir experiments/_smoke_resnet18
+
+# 断点续训（默认读取 <exp-dir>/last.pth）
+python train.py --model resnet18 --resume --output-dir experiments/resnet18_seed42
+
+# 评估（默认加载 best.pth，在 test 上汇总计算）
+python evaluate.py --exp-dir experiments/resnet18_seed42 --split test
+```
+
+命令行覆盖配置：`--model/--epochs/--batch-size/--num-workers/--lr/--weight-decay/--seed/--output-dir/--device/--amp/--no-amp`，或使用 `--set key=value` 覆盖任意 YAML 字段（如 `--set image_size=[144,256]`）。
+
+每个实验目录 `experiments/<model>_seed<seed>/` 自动包含：`config.yaml`、`train.log`、`metrics.csv`、`best.pth`、`last.pth`、`tensorboard/`。TensorBoard：`tensorboard --logdir experiments/<exp>/tensorboard`。
+
+注：轻量化指标（MACs/FLOPs/延迟/显存/吞吐）脚本暂未实现，待效果验证后再补。

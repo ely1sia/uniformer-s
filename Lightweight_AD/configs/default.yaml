@@ -1,0 +1,43 @@
+model: resnet18
+data_root: /root/data/ucf101/lastframe
+
+# [height, width] after resize; BDD-OIA original frames are 1280x720 (16:9)
+image_size: [144, 256]
+num_classes: 4
+filter_confuse: true
+
+# All models are trained from random initialization (no pretrained weights).
+pretrained: false
+
+epochs: 100
+batch_size: 128
+num_workers: 8
+
+optimizer: adamw
+lr: 0.0005
+weight_decay: 0.05
+
+scheduler: cosine
+warmup_epochs: 5
+min_lr: 0.000001
+
+loss: bce_with_logits
+threshold: 0.5
+
+# Mixed precision. On RTX 4090D use bfloat16; set amp: false for CPU/debug.
+amp: true
+amp_dtype: bfloat16
+
+seed: 42
+drop_path: 0.1
+
+# Mild color augmentation; horizontal flip swaps left/right labels.
+color_jitter: 0.2
+hue_jitter: 0.05
+hflip_prob: 0.5
+
+normalize_mean: [0.485, 0.456, 0.406]
+normalize_std: [0.229, 0.224, 0.225]
+
+output_root: experiments
+log_interval: 50
