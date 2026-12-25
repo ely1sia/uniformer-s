@@ -20,7 +20,9 @@ Lightweight_AD/
 ├── train.py                   # 训练入口（支持断点续训、TensorBoard、best/last）
 ├── evaluate.py                # 在 val/test 上全局汇总评估
 ├── analyze_dataset.py         # 数据集统计/可视化
-└── preprocess_bdd_resize.py   # 批量预 resize 数据集到 256×144（H=144,W=256）
+├── preprocess_bdd_resize.py   # 批量预 resize 数据集到 256×144（H=144,W=256）
+├── run_experiments.sh         # 顺序批量训练 10 个模型 + 自动测试 + 汇总
+└── summarize_results.py       # 生成 experiments/summary.csv 与 summary.md
 ```
 
 ## 支持模型
@@ -69,7 +71,21 @@ python train.py --model resnet18 --resume --output-dir experiments/resnet18_seed
 
 # 评估（默认加载 best.pth，在 test 上汇总计算）
 python evaluate.py --exp-dir experiments/resnet18_seed42 --split test
+
+# 顺序跑全部 10 个模型（自动测试并汇总），或只跑指定模型
+bash run_experiments.sh
+bash run_experiments.sh resnet18 deit_192
+
+# 结果汇总（也会在 run_experiments.sh 结束时自动执行）
+python summarize_results.py
 ```
+
+`run_experiments.sh` 行为说明：
+- 默认顺序：deit_192 → deit_256 → deit_320 → deit_384 → mobilenetv3_large_100 → densenet121 → resnet18 → resnet34 → uniformer_xxs → uniformer_small
+- 已完成的实验（metrics.csv 最后 epoch ≥ 目标 epoch）自动跳过
+- 不完整实验默认跳过；`RESUME=1 bash run_experiments.sh ...` 续训（同一配置），`RESTART=1 bash run_experiments.sh ...` 会先把旧目录备份为 `*_backup_时间戳` 再从头训练
+- 每个模型训练后自动运行 `evaluate.py --split test` 生成 `test_metrics.json`
+- 支持环境变量：`SEED=42`、`EPOCHS=100`、`BATCH_SIZE=128`、`NUM_WORKERS=8`、`SKIP_TEST=1`、`CONTINUE_ON_ERROR=1`、`TRAIN_EXTRA_ARGS="..."`；结束后生成 `experiments/summary.csv`、`experiments/summary.md` 并打印 Markdown 表格
 
 命令行覆盖配置：`--model/--epochs/--batch-size/--num-workers/--lr/--weight-decay/--seed/--output-dir/--device/--amp/--no-amp`，或使用 `--set key=value` 覆盖任意 YAML 字段（如 `--set image_size=[144,256]`）。
 
