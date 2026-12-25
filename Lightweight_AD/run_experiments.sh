@@ -7,15 +7,17 @@
 #   bash run_experiments.sh deit_192 deit_256       # selected models
 #
 # Optional env vars:
-#   SEED=42              random seed
-#   EPOCHS=100           override epochs (default: value in configs/default.yaml)
-#   BATCH_SIZE=128       override batch size
-#   NUM_WORKERS=8        override dataloader workers
-#   RESUME=1             resume incomplete experiment dirs from last.pth (same config only)
-#   RESTART=1            back up an existing experiment dir and start it again from scratch
-#   SKIP_TEST=1          do not run evaluate.py on test split after each model
-#   CONTINUE_ON_ERROR=1  keep going if one model fails (default: 0, stop on error)
+#   SEED=42                random seed
+#   EPOCHS=100             override epochs (default: value in configs/default.yaml)
+#   BATCH_SIZE=128         override batch size
+#   NUM_WORKERS=8          override dataloader workers
+#   RESUME=1               resume incomplete experiment dirs from last.pth (same config only)
+#   RESTART=1              back up an existing experiment dir and start it again from scratch
+#   SKIP_TEST=1            do not run evaluate.py on test split after each model
+#   CONTINUE_ON_ERROR=1    keep going if one model fails (default: 0, stop on error)
 #   TRAIN_EXTRA_ARGS="--set lr=0.0005 ..."   extra args passed to train.py
+#   SAVE_EPOCH_PERIOD=10   save periodic checkpoints every N epochs (0 = off)
+#   EVAL_EVERY=10          after each model, evaluate periodic ckpts on test every N epochs
 #
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -35,6 +37,8 @@ RESTART="${RESTART:-0}"
 SKIP_TEST="${SKIP_TEST:-0}"
 CONTINUE_ON_ERROR="${CONTINUE_ON_ERROR:-0}"
 TRAIN_EXTRA_ARGS="${TRAIN_EXTRA_ARGS:-}"
+SAVE_EPOCH_PERIOD="${SAVE_EPOCH_PERIOD:-0}"
+EVAL_EVERY="${EVAL_EVERY:-0}"
 
 DEFAULT_MODELS=(
   deit_192
@@ -60,6 +64,9 @@ COMMON_ARGS=(--seed "$SEED")
 [ -n "$EPOCHS" ] && COMMON_ARGS+=(--epochs "$EPOCHS")
 [ -n "$BATCH_SIZE" ] && COMMON_ARGS+=(--batch-size "$BATCH_SIZE")
 [ -n "$NUM_WORKERS" ] && COMMON_ARGS+=(--num-workers "$NUM_WORKERS")
+if [ "$SAVE_EPOCH_PERIOD" != "0" ] && [ -n "$SAVE_EPOCH_PERIOD" ]; then
+  COMMON_ARGS+=(--save-epoch-period "$SAVE_EPOCH_PERIOD")
+fi
 
 # Target epochs for completion check (read default config if EPOCHS not set).
 if [ -n "$EPOCHS" ]; then
@@ -76,7 +83,7 @@ fi
 echo "================================================================"
 echo "Lightweight_AD sequential experiment runner"
 echo "Models (${#MODELS[@]}): ${MODELS[*]}"
-echo "Seed: $SEED | Target epochs: $TARGET_EPOCHS | RESUME=$RESUME | RESTART=$RESTART"
+echo "Seed: $SEED | Target epochs: $TARGET_EPOCHS | RESUME=$RESUME | RESTART=$RESTART | SAVE_EPOCH_PERIOD=$SAVE_EPOCH_PERIOD | EVAL_EVERY=$EVAL_EVERY"
 echo "Start time: $(date '+%Y-%m-%d %H:%M:%S')"
 echo "================================================================"
 
@@ -107,7 +114,7 @@ PY
   fi
 
   if [ "$last_epoch" -ge "$TARGET_EPOCHS" ]; then
-    echo ">>> [$model] already completed ($last_epoch/$TARGET_EPOCHS epochs), skipping."
+    echo ">>> [$model] already completed ($last_epoch/$TARGET_EPOCHS epochs), skipping training."
   elif [ -d "$exp_dir" ] && [ "$last_epoch" -gt 0 ]; then
     if [ "$RESUME" = "1" ]; then
       echo ">>> [$model] resuming incomplete experiment ($last_epoch/$TARGET_EPOCHS epochs)."
@@ -145,6 +152,16 @@ PY
     echo ">>> [$model] evaluating best checkpoint on test split..."
     if ! python evaluate.py --exp-dir "$exp_dir" --split test; then
       echo "!!! [$model] test evaluation failed"
+      failed_models+=("$model")
+      [ "$CONTINUE_ON_ERROR" = "1" ] || exit 1
+      continue
+    fi
+  fi
+
+  if [ "$EVAL_EVERY" != "0" ] && [ -n "$EVAL_EVERY" ] && [ -d "${exp_dir}/epoch_checkpoints" ]; then
+    echo ">>> [$model] evaluating periodic checkpoints on test every $EVAL_EVERY epochs..."
+    if ! python evaluate_checkpoints.py --exp-dir "$exp_dir" --split test --every "$EVAL_EVERY"; then
+      echo "!!! [$model] periodic checkpoint evaluation failed"
       failed_models+=("$model")
       [ "$CONTINUE_ON_ERROR" = "1" ] || exit 1
       continue

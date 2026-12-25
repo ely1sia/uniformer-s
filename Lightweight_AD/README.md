@@ -91,7 +91,7 @@ python summarize_results.py
 - 已完成的实验（metrics.csv 最后 epoch ≥ 目标 epoch）自动跳过
 - 不完整实验默认跳过；`RESUME=1 bash run_experiments.sh ...` 续训（同一配置），`RESTART=1 bash run_experiments.sh ...` 会先把旧目录备份为 `*_backup_时间戳` 再从头训练
 - 每个模型训练后自动运行 `evaluate.py --split test` 生成 `test_metrics.json`
-- 支持环境变量：`SEED=42`、`EPOCHS=100`、`BATCH_SIZE=128`、`NUM_WORKERS=8`、`SKIP_TEST=1`、`CONTINUE_ON_ERROR=1`、`TRAIN_EXTRA_ARGS="..."`；结束后生成 `experiments/summary.csv`、`experiments/summary.md` 并打印 Markdown 表格
+- 支持环境变量：`SEED=42`、`EPOCHS=100`、`BATCH_SIZE=128`、`NUM_WORKERS=8`、`SKIP_TEST=1`、`CONTINUE_ON_ERROR=1`、`SAVE_EPOCH_PERIOD=10`（每10 epoch存周期ckpt）、`EVAL_EVERY=10`（训练后每10 epoch在test上评估并输出 `test_every10_curve.csv/json`）、`TRAIN_EXTRA_ARGS="..."`；结束后生成 `experiments/summary.csv`、`experiments/summary.md` 并打印 Markdown 表格
 
 命令行覆盖配置：`--model/--epochs/--batch-size/--num-workers/--lr/--weight-decay/--seed/--output-dir/--device/--amp/--no-amp`，或使用 `--set key=value` 覆盖任意 YAML 字段（如 `--set image_size=[144,256]`）。
 
