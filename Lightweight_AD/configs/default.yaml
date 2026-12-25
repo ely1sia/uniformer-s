@@ -44,3 +44,6 @@ normalize_std: [0.229, 0.224, 0.225]
 
 output_root: experiments
 log_interval: 50
+# Save periodic checkpoints under <exp>/epoch_checkpoints/ every N epochs (0 = off).
+# Set to 5 and use evaluate_checkpoints.py to get test metrics every 5 epochs.
+save_epoch_period: 0

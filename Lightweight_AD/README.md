@@ -21,6 +21,7 @@ Lightweight_AD/
 ├── evaluate.py                # 在 val/test 上全局汇总评估
 ├── analyze_dataset.py         # 数据集统计/可视化
 ├── preprocess_bdd_resize.py   # 批量预 resize 数据集到 256×144（H=144,W=256）
+├── evaluate_checkpoints.py    # 逐个评估定期保存的 checkpoint（每5 epoch test 曲线）
 ├── run_experiments.sh         # 顺序批量训练 10 个模型 + 自动测试 + 汇总
 └── summarize_results.py       # 生成 experiments/summary.csv 与 summary.md
 ```
@@ -72,6 +73,10 @@ python train.py --model resnet18 --resume --output-dir experiments/resnet18_seed
 # 评估（默认加载 best.pth，在 test 上汇总计算）
 python evaluate.py --exp-dir experiments/resnet18_seed42 --split test
 
+# 每5个epoch在测试集上评估（需要训练时加 --save-epoch-period 5）
+python train.py --model uniformer_small --save-epoch-period 5 --output-dir experiments/uniformer_small_curve
+python evaluate_checkpoints.py --exp-dir experiments/uniformer_small_curve --split test --every 5
+
 # 顺序跑全部 10 个模型（自动测试并汇总），或只跑指定模型
 bash run_experiments.sh
 bash run_experiments.sh resnet18 deit_192
@@ -81,6 +86,7 @@ python summarize_results.py
 ```
 
 `run_experiments.sh` 行为说明：
+- 每5 epoch 测试曲线：训练默认只存 `best.pth`/`last.pth`；加 `--save-epoch-period 5` 后会在 `<exp-dir>/epoch_checkpoints/` 保存 `epoch_0005.pth`、`epoch_0010.pth`…；`evaluate_checkpoints.py` 逐个加载并输出终端表格及 `test_every5_curve.csv/json`；加 `--include-best-last` 可一并评估 best/last。历史实验（如 `uniformer_small_seed42`）未保存周期 ckpt，无法回溯中间 epoch
 - 默认顺序：deit_192 → deit_256 → deit_320 → deit_384 → mobilenetv3_large_100 → densenet121 → resnet18 → resnet34 → uniformer_xxs → uniformer_small
 - 已完成的实验（metrics.csv 最后 epoch ≥ 目标 epoch）自动跳过
 - 不完整实验默认跳过；`RESUME=1 bash run_experiments.sh ...` 续训（同一配置），`RESTART=1 bash run_experiments.sh ...` 会先把旧目录备份为 `*_backup_时间戳` 再从头训练

@@ -64,6 +64,12 @@ def parse_args():
     parser.add_argument("--amp", action=argparse.BooleanOptionalAction, default=None)
     parser.add_argument("--max-train-batches", type=int, default=None)
     parser.add_argument("--max-val-batches", type=int, default=None)
+    parser.add_argument(
+        "--save-epoch-period",
+        type=int,
+        default=None,
+        help="Save an extra checkpoint every N epochs under <exp-dir>/epoch_checkpoints/ (0 = disabled)",
+    )
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="Override any YAML key")
     return parser.parse_args()
 
@@ -79,6 +85,8 @@ def load_config(args):
             cfg[key] = val
     if args.amp is not None:
         cfg["amp"] = bool(args.amp)
+    if args.save_epoch_period is not None:
+        cfg["save_epoch_period"] = int(args.save_epoch_period)
     for item in args.set:
         if "=" not in item:
             raise ValueError(f"--set expects KEY=VALUE, got: {item}")
@@ -349,6 +357,13 @@ def main():
         save_checkpoint(exp_dir / "last.pth", model, optimizer, epoch + 1, best_macro_f1, cfg)
         if is_best:
             save_checkpoint(exp_dir / "best.pth", model, optimizer, epoch + 1, best_macro_f1, cfg)
+        save_period = int(cfg.get("save_epoch_period", 0) or 0)
+        if save_period > 0 and ((epoch + 1) % save_period == 0 or (epoch + 1) == epochs):
+            periodic_dir = exp_dir / "epoch_checkpoints"
+            periodic_dir.mkdir(parents=True, exist_ok=True)
+            periodic_path = periodic_dir / f"epoch_{epoch + 1:04d}.pth"
+            save_checkpoint(periodic_path, model, optimizer, epoch + 1, best_macro_f1, cfg)
+            logger.info("Saved periodic checkpoint: %s", periodic_path)
 
         logger.info(
             "Epoch %d/%d done in %.1fs (avg %.1fs/epoch) | elapsed %s | ETA %s "
