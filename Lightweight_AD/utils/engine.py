@@ -1,8 +1,17 @@
 from contextlib import nullcontext
+import time
 
 import torch
 
 from .metrics import MultiLabelMeter
+
+
+def format_duration(seconds):
+    """Format seconds as H:MM:SS."""
+    seconds = int(round(max(0.0, float(seconds))))
+    hours, rem = divmod(seconds, 3600)
+    minutes, secs = divmod(rem, 60)
+    return f"{hours:d}:{minutes:02d}:{secs:02d}"
 
 
 def get_amp_dtype(name):
@@ -62,7 +71,9 @@ def train_one_epoch(
     amp_enabled=False,
     amp_dtype=torch.bfloat16,
     max_batches=None,
+    time_info=None,
 ):
+    """time_info: optional (epoch_idx, total_epochs, prior_epoch_times_sec, run_start_time)."""
     model.train()
     meter = MultiLabelMeter()
     loss_sum = 0.0
@@ -70,6 +81,8 @@ def train_one_epoch(
     threshold = float(cfg.get("threshold", 0.5))
     log_interval = int(cfg.get("log_interval", 50))
     n_batches = len(loader)
+    effective_n_batches = min(n_batches, max_batches) if max_batches is not None else n_batches
+    epoch_start_time = time.perf_counter()
     for batch_idx, (images, targets) in enumerate(loader):
         if max_batches is not None and batch_idx >= max_batches:
             break
@@ -87,14 +100,33 @@ def train_one_epoch(
         n_samples += bs
         meter.update(logits, targets)
 
-        if log_interval > 0 and ((batch_idx + 1) % log_interval == 0 or (batch_idx + 1) == n_batches):
+        if log_interval > 0 and ((batch_idx + 1) % log_interval == 0 or (batch_idx + 1) == effective_n_batches):
+            extra = ""
+            if time_info is not None:
+                epoch_idx, total_epochs, prior_epoch_times, run_start_time = time_info
+                done = batch_idx + 1
+                elapsed_epoch = time.perf_counter() - epoch_start_time
+                remaining_batches = max(0, effective_n_batches - done)
+                per_batch = elapsed_epoch / max(done, 1)
+                remaining_this_epoch = per_batch * remaining_batches
+                if prior_epoch_times:
+                    avg_epoch = sum(prior_epoch_times) / len(prior_epoch_times)
+                else:
+                    avg_epoch = per_batch * effective_n_batches
+                remaining_epochs = max(0, total_epochs - (epoch_idx + 1))
+                eta = remaining_this_epoch + avg_epoch * remaining_epochs
+                extra = (
+                    f" | elapsed {format_duration(time.time() - run_start_time)}"
+                    f" | ETA {format_duration(eta)}"
+                )
             logger.info(
-                "epoch %d iter %d/%d loss %.4f lr %.6g",
+                "epoch %d iter %d/%d loss %.4f lr %.6g%s",
                 epoch + 1,
                 batch_idx + 1,
-                n_batches,
+                effective_n_batches,
                 loss_sum / max(n_samples, 1),
                 optimizer.param_groups[0]["lr"],
+                extra,
             )
     if n_samples == 0:
         raise RuntimeError("No training batches were processed")

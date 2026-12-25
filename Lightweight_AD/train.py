@@ -5,6 +5,7 @@ import os
 import random
 import sys
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +22,13 @@ if str(ROOT) not in sys.path:
 from datasets import BDDOIADataset, CLASS_NAMES
 from models import build_model, MODEL_NAMES
 from utils import seed_all
-from utils.engine import GradScalerProxy, evaluate_model, get_amp_config, train_one_epoch
+from utils.engine import (
+    GradScalerProxy,
+    evaluate_model,
+    format_duration,
+    get_amp_config,
+    train_one_epoch,
+)
 from utils.logger import CSVLogger, setup_logger
 from utils.metrics import compute_multilabel_metrics
 
@@ -247,7 +254,7 @@ def main():
         best_macro_f1 = float(ckpt.get("best_macro_f1", -1.0))
         logger.info("Resumed from %s at next epoch %d, best_macro_f1=%.4f", resume_path, start_epoch + 1, best_macro_f1)
 
-    fieldnames = ["epoch", "lr", "epoch_time_s", "train_loss", "val_loss"]
+    fieldnames = ["epoch", "lr", "epoch_time_s", "elapsed_total_s", "eta_s", "train_loss", "val_loss"]
     fieldnames += ["train_" + k for k in METRIC_FIELDS]
     fieldnames += ["val_" + k for k in METRIC_FIELDS]
     csv_logger = CSVLogger(str(exp_dir / "metrics.csv"), fieldnames)
@@ -255,6 +262,17 @@ def main():
 
     epochs = int(cfg["epochs"])
     threshold = float(cfg.get("threshold", 0.5))
+    run_start_time = time.time()
+    completed_epoch_times = []
+    logger.info(
+        "Training started at %s | epoch %d/%d -> %d/%d | remaining epochs: %d",
+        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        start_epoch + 1,
+        epochs,
+        start_epoch + 1,
+        epochs,
+        max(0, epochs - start_epoch),
+    )
     for epoch in range(start_epoch, epochs):
         lr = lr_at_epoch(epoch, cfg)
         for group in optimizer.param_groups:
@@ -274,6 +292,7 @@ def main():
             amp_enabled=amp_enabled,
             amp_dtype=amp_dtype,
             max_batches=args.max_train_batches,
+            time_info=(epoch, epochs, completed_epoch_times, run_start_time),
         )
         val_loss, val_metrics = evaluate_model(
             model,
@@ -286,17 +305,30 @@ def main():
             max_batches=args.max_val_batches,
         )
         epoch_time = time.perf_counter() - epoch_start
+        completed_epoch_times.append(epoch_time)
+        elapsed_total = time.time() - run_start_time
+        avg_epoch = sum(completed_epoch_times) / len(completed_epoch_times)
+        remaining_epochs = max(0, epochs - (epoch + 1))
+        eta_sec = avg_epoch * remaining_epochs
+        finish_at = datetime.now() + timedelta(seconds=eta_sec)
 
-        row = {"epoch": epoch + 1, "lr": lr, "epoch_time_s": epoch_time, "train_loss": train_loss, "val_loss": val_loss}
+        row = {
+            "epoch": epoch + 1,
+            "lr": lr,
+            "epoch_time_s": epoch_time,
+            "elapsed_total_s": elapsed_total,
+            "eta_s": eta_sec,
+            "train_loss": train_loss,
+            "val_loss": val_loss,
+        }
         for k in METRIC_FIELDS:
             row["train_" + k] = train_metrics[k]
             row["val_" + k] = val_metrics[k]
         csv_logger.log(row)
 
-        for key in ("train_loss", "val_loss"):
+        for key in ("train_loss", "val_loss", "epoch_time_s", "elapsed_total_s", "eta_s"):
             tb_writer.add_scalar(key, row[key], epoch + 1)
         tb_writer.add_scalar("lr", lr, epoch + 1)
-        tb_writer.add_scalar("epoch_time_s", epoch_time, epoch + 1)
         for k in METRIC_FIELDS:
             tb_writer.add_scalar("train/" + k, train_metrics[k], epoch + 1)
             tb_writer.add_scalar("val/" + k, val_metrics[k], epoch + 1)
@@ -309,11 +341,17 @@ def main():
             save_checkpoint(exp_dir / "best.pth", model, optimizer, epoch + 1, best_macro_f1, cfg)
 
         logger.info(
-            "Epoch %d/%d done in %.1fs | train_loss %.4f train_macroF1 %.4f | "
+            "Epoch %d/%d done in %.1fs (avg %.1fs/epoch) | elapsed %s | ETA %s "
+            "(finish ~ %s, remaining %d epochs) | train_loss %.4f train_macroF1 %.4f | "
             "val_loss %.4f val_macroF1 %.4f val_overallF1 %.4f val_microF1 %.4f%s (best %.4f)",
             epoch + 1,
             epochs,
             epoch_time,
+            avg_epoch,
+            format_duration(elapsed_total),
+            format_duration(eta_sec),
+            finish_at.strftime("%Y-%m-%d %H:%M:%S"),
+            remaining_epochs,
             train_loss,
             train_metrics["macro_f1"],
             val_loss,
@@ -324,8 +362,18 @@ def main():
             best_macro_f1,
         )
 
+    total_elapsed = time.time() - run_start_time
     tb_writer.close()
-    logger.info("Training finished. best val macro_f1=%.4f | outputs in %s", best_macro_f1, exp_dir)
+    logger.info(
+        "Training finished at %s | total elapsed %s | avg %.1fs/epoch | epochs completed this run: %d | "
+        "best val macro_f1=%.4f | outputs in %s",
+        datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        format_duration(total_elapsed),
+        (sum(completed_epoch_times) / len(completed_epoch_times)) if completed_epoch_times else 0.0,
+        len(completed_epoch_times),
+        best_macro_f1,
+        exp_dir,
+    )
 
 
 if __name__ == "__main__":

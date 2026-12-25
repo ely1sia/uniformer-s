@@ -68,6 +68,6 @@ python evaluate.py --exp-dir experiments/resnet18_seed42 --split test
 
 命令行覆盖配置：`--model/--epochs/--batch-size/--num-workers/--lr/--weight-decay/--seed/--output-dir/--device/--amp/--no-amp`，或使用 `--set key=value` 覆盖任意 YAML 字段（如 `--set image_size=[144,256]`）。
 
-每个实验目录 `experiments/<model>_seed<seed>/` 自动包含：`config.yaml`、`train.log`、`metrics.csv`、`best.pth`、`last.pth`、`tensorboard/`。TensorBoard：`tensorboard --logdir experiments/<exp>/tensorboard`。
+每个实验目录 `experiments/<model>_seed<seed>/` 自动包含：`config.yaml`、`train.log`、`metrics.csv`、`best.pth`、`last.pth`、`tensorboard/`。`train.log` 会记录训练开始/结束时间、每个 iter/epoch 的累计耗时、平均 epoch 耗时、预计剩余时间（ETA）和预计完成时间；`metrics.csv` 额外记录 `epoch_time_s`、`elapsed_total_s`、`eta_s`。TensorBoard：`tensorboard --logdir experiments/<exp>/tensorboard`。
 
 注：轻量化指标（MACs/FLOPs/延迟/显存/吞吐）脚本暂未实现，待效果验证后再补。
