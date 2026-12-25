@@ -176,12 +176,14 @@ def main():
     image_size = (int(cfg["image_size"][0]), int(cfg["image_size"][1]))
     data_root = cfg["data_root"]
     filter_confuse = bool(cfg.get("filter_confuse", True))
+    pre_resized = bool(cfg.get("pre_resized", False))
     train_ds = BDDOIADataset(
         data_root=data_root,
         split="train",
         image_size=image_size,
         train=True,
         filter_confuse=filter_confuse,
+        pre_resized=pre_resized,
         color_jitter=float(cfg.get("color_jitter", 0.2)),
         hue_jitter=float(cfg.get("hue_jitter", 0.05)),
         hflip_prob=float(cfg.get("hflip_prob", 0.5)),
@@ -194,10 +196,18 @@ def main():
         image_size=image_size,
         train=False,
         filter_confuse=filter_confuse,
+        pre_resized=pre_resized,
         mean=cfg.get("normalize_mean", [0.485, 0.456, 0.406]),
         std=cfg.get("normalize_std", [0.229, 0.224, 0.225]),
     )
-    logger.info("Dataset image_size (H,W)=%s | train=%d val=%d", image_size, len(train_ds), len(val_ds))
+    logger.info(
+        "Dataset image_size (H,W)=%s | pre_resized=%s | data_root=%s | train=%d val=%d",
+        image_size,
+        pre_resized,
+        data_root,
+        len(train_ds),
+        len(val_ds),
+    )
 
     num_workers = int(cfg.get("num_workers", 8))
     batch_size = int(cfg["batch_size"])

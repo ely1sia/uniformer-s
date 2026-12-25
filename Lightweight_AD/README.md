@@ -19,7 +19,8 @@ Lightweight_AD/
 ├── configs/default.yaml       # 默认超参数
 ├── train.py                   # 训练入口（支持断点续训、TensorBoard、best/last）
 ├── evaluate.py                # 在 val/test 上全局汇总评估
-└── analyze_dataset.py         # 数据集统计/可视化
+├── analyze_dataset.py         # 数据集统计/可视化
+└── preprocess_bdd_resize.py   # 批量预 resize 数据集到 256×144（H=144,W=256）
 ```
 
 ## 支持模型
@@ -30,7 +31,8 @@ Lightweight_AD/
 
 ## 数据约定
 
-- `data_root=/root/data/ucf101/lastframe`
+- `data_root=/root/data/ucf101/lastframe_144x256`（由 `preprocess_bdd_resize.py` 从原始 `lastframe` 预生成：H=144、W=256、JPEG q95，共 23408 张，约 434MB；原始数据在 `/root/data/ucf101/lastframe` 保留未动）
+- 默认 `pre_resized: true`，Dataset 直接读取已 resize 的小图并跳过运行时 Resize；若 `data_root` 指向原始 1280×720 数据，设 `pre_resized: false` 即可恢复在线 resize
 - 默认过滤 `category[4]=1` 的 confuse 样本（与官方 BDD-OIA / STEEX 一致）：可用 train=16028 / val=2259 / test=4548
 - 图像实际尺寸 1280×720 → resize 到 **(H=144, W=256)**（对应宽×高 256×144）
 - 训练增强：轻度 ColorJitter，`p=0.5` 水平翻转并**同步交换 left/right 标签**；无垂直翻转/随机裁剪/Mixup/CutMix
@@ -48,6 +50,9 @@ Lightweight_AD/
 ```bash
 cd /root/data/ucf101/Lightweight_AD
 conda activate vis
+
+# 预 resize 数据集（原始 lastframe 不变；默认生成 lastframe_144x256）
+python preprocess_bdd_resize.py --workers 16
 
 # 数据集统计
 python analyze_dataset.py --out experiments/dataset_stats.json --visualize 8

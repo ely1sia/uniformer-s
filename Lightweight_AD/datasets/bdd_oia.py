@@ -27,6 +27,7 @@ class BDDOIADataset(Dataset):
         image_size=(144, 256),
         train=False,
         filter_confuse=True,
+        pre_resized=False,
         color_jitter=0.2,
         hue_jitter=0.05,
         hflip_prob=0.5,
@@ -40,6 +41,7 @@ class BDDOIADataset(Dataset):
         self.split = split
         self.train = train
         self.hflip_prob = float(hflip_prob)
+        self.pre_resized = bool(pre_resized)
 
         actions_json = self.data_root / f"{split}_25k_images_actions.json"
         if not actions_json.is_file():
@@ -73,7 +75,20 @@ class BDDOIADataset(Dataset):
         if not self.samples:
             raise RuntimeError(f"No samples found for split={split} in {actions_json}")
 
-        self.resize = T.Resize(self.image_size, interpolation=T.InterpolationMode.BILINEAR)
+        if self.pre_resized:
+            # Fail fast if the pre-resized image directory does not match config.
+            first_path = self.samples[0][0]
+            with Image.open(first_path) as _im:
+                actual_wh = _im.size
+            expected_wh = (self.image_size[1], self.image_size[0])  # (width, height)
+            if actual_wh != expected_wh:
+                raise ValueError(
+                    f"pre_resized=True but {first_path} has size WxH={actual_wh}, expected {expected_wh}; "
+                    "run preprocess_bdd_resize.py or disable pre_resized."
+                )
+            self.resize = None
+        else:
+            self.resize = T.Resize(self.image_size, interpolation=T.InterpolationMode.BILINEAR)
         jitter_list = []
         if train and color_jitter > 0:
             jitter_list = [
@@ -94,7 +109,8 @@ class BDDOIADataset(Dataset):
     def __getitem__(self, index):
         path, target = self.samples[index]
         img = Image.open(path).convert("RGB")
-        img = self.resize(img)
+        if self.resize is not None:
+            img = self.resize(img)
         if self.train and self.color_jitter is not None:
             img = self.color_jitter(img)
         if self.train and self.hflip_prob > 0 and random.random() < self.hflip_prob:

@@ -61,12 +61,14 @@ def main():
     logger.info("Evaluating checkpoint %s on split=%s device=%s", ckpt_path, args.split, device)
 
     image_size = (int(cfg["image_size"][0]), int(cfg["image_size"][1]))
+    pre_resized = bool(cfg.get("pre_resized", False))
     ds = BDDOIADataset(
         data_root=cfg["data_root"],
         split=args.split,
         image_size=image_size,
         train=False,
         filter_confuse=bool(cfg.get("filter_confuse", True)),
+        pre_resized=pre_resized,
         mean=cfg.get("normalize_mean", [0.485, 0.456, 0.406]),
         std=cfg.get("normalize_std", [0.229, 0.224, 0.225]),
     )
