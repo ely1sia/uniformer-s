@@ -50,6 +50,7 @@ DEFAULT_MODELS=(
   resnet18
   resnet34
   uniformer_xxs
+  uniformer_xs
   uniformer_small
   swin_t
 )

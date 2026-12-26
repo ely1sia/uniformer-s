@@ -25,6 +25,7 @@ MODEL_NAMES = (
     "resnet18",
     "resnet34",
     "uniformer_xxs",
+    "uniformer_xs",
     "uniformer_small",
     "swin_t",
 )
@@ -106,6 +107,22 @@ def _build_uniformer_xxs(num_classes, image_size, drop_path):
     return SingleOutputWrapper(model)
 
 
+def _build_uniformer_xs(num_classes, image_size, drop_path):
+    model = UniFormer_Light(
+        depth=[3, 5, 9, 3],
+        conv_stem=True,
+        prune_ratio=[[], [], [1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5]],
+        trade_off=[[], [], [1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5]],
+        embed_dim=[64, 128, 256, 512],
+        head_dim=32,
+        mlp_ratio=[3, 3, 3, 3],
+        qkv_bias=True,
+        num_classes=num_classes,
+        drop_path_rate=float(drop_path),
+    )
+    return SingleOutputWrapper(model)
+
+
 def build_model(model_name, num_classes=4, image_size=(144, 256), drop_path=0.1):
     """Build a randomly initialized model; never loads pretrained weights."""
     if model_name not in MODEL_NAMES:
@@ -119,6 +136,8 @@ def build_model(model_name, num_classes=4, image_size=(144, 256), drop_path=0.1)
         return _build_uniformer_small(num_classes, (h, w), drop_path)
     if model_name == "uniformer_xxs":
         return _build_uniformer_xxs(num_classes, (h, w), drop_path)
+    if model_name == "uniformer_xs":
+        return _build_uniformer_xs(num_classes, (h, w), drop_path)
 
     if model_name == "mobilenetv3_large_100":
         if timm is None:

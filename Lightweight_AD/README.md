@@ -28,7 +28,7 @@ Lightweight_AD/
 
 ## 支持模型
 
-`deit_192 / deit_256 / deit_320 / deit_384 / mobilenetv3_large_100 / densenet121 / resnet18 / resnet34 / uniformer_xxs / uniformer_small / swin_t`
+`deit_192 / deit_256 / deit_320 / deit_384 / mobilenetv3_large_100 / densenet121 / resnet18 / resnet34 / uniformer_xxs / uniformer_xs / uniformer_small / swin_t`
 
 所有模型输出 `[B, 4]` logits，损失为 `BCEWithLogitsLoss`，评估时 `sigmoid(logits) >= 0.5`。
 
