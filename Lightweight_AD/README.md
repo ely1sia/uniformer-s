@@ -23,6 +23,7 @@ Lightweight_AD/
 ├── preprocess_bdd_resize.py   # 批量预 resize 数据集到 256×144（H=144,W=256）
 ├── evaluate_checkpoints.py    # 逐个评估定期保存的 checkpoint（每5 epoch test 曲线）
 ├── run_experiments.sh         # 顺序批量训练 10 个模型 + 自动测试 + 汇总
+├── run_xxs_xs_swin.sh         # 顺序训练 UniFormer-XXS/XS + Swin-T（每10epoch存ckpt并测test）
 └── summarize_results.py       # 生成 experiments/summary.csv 与 summary.md
 ```
 
