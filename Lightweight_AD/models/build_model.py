@@ -26,6 +26,7 @@ MODEL_NAMES = (
     "resnet34",
     "uniformer_xxs",
     "uniformer_small",
+    "swin_t",
 )
 
 DEIT_CONFIGS = {
@@ -138,5 +139,15 @@ def build_model(model_name, num_classes=4, image_size=(144, 256), drop_path=0.1)
         model = tv_models.densenet121(weights=None)
         model.classifier = nn.Linear(model.classifier.in_features, num_classes)
         return model
+    if model_name == "swin_t":
+        # torchvision Swin-T supports 256x144 non-square inputs directly and is random-init here.
+        try:
+            return tv_models.swin_t(
+                weights=None,
+                num_classes=num_classes,
+                stochastic_depth_prob=float(drop_path),
+            )
+        except TypeError:
+            return tv_models.swin_t(weights=None, num_classes=num_classes)
 
     raise ValueError(model_name)

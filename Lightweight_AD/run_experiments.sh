@@ -51,6 +51,7 @@ DEFAULT_MODELS=(
   resnet34
   uniformer_xxs
   uniformer_small
+  swin_t
 )
 
 if [ "$#" -gt 0 ]; then
